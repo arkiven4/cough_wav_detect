@@ -1,0 +1,15 @@
+CUDA_VISIBLE_DEVICES=0 python train_detector.py --init --model_name 23231sad --config_path configs/emo_ssl.json
+python train_emo_ssl_peft.py --init --model_name warpper_msp_wav2vec_lora_bc_rawboost_likeold --config_path configs/emo_ssl_peft.json
+
+
+#!/bin/bash
+# train_2gpu.sh
+
+NPROC_PER_NODE=2 \
+CUDA_VISIBLE_DEVICES=0,1 \
+python -m torch.distributed.launch \
+    --nproc_per_node=2 \
+    --master_port=29500 \
+    train_detector.py \
+    --model_name wavlm_featureencoder \
+    --config_path configs/emo_ssl.json
