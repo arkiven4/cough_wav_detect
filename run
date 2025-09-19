@@ -1,4 +1,4 @@
-CUDA_VISIBLE_DEVICES=0 python train_detector.py --init --model_name 23231sad --config_path configs/emo_ssl.json
+CUDA_VISIBLE_DEVICES=0 python train_detector_opera.py --init --model_name opera_freeze --config_path configs/emo_ssl.json
 python train_emo_ssl_peft.py --init --model_name warpper_msp_wav2vec_lora_bc_rawboost_likeold --config_path configs/emo_ssl_peft.json
 
 

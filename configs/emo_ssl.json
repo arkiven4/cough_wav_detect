@@ -43,7 +43,7 @@
     
   }, 
   "model": { 
-    "pooling_model": "WavLM_MyOwn1",
+    "pooling_model": "Opera_MyOwn1",
     "feature_dim": 80,
     "p_dropout": 0.1,
     "regress_hidden_dim": 1024,

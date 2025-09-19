@@ -28,7 +28,7 @@ from transformers import get_linear_schedule_with_warmup
 
 import warnings
 warnings.simplefilter("ignore", UserWarning)
-
+import subprocess, signal, sys, atexit
 
 def print_trainable_parameters(model):
     trainable = 0
@@ -79,6 +79,12 @@ ACCUMULATION_STEP = hps.train.accumulation_steps
 assert (ACCUMULATION_STEP > 0) and (BATCH_SIZE % ACCUMULATION_STEP == 0)
 cur_bs = BATCH_SIZE // ACCUMULATION_STEP
 
+tb = subprocess.Popen(
+    ["/run/media/viblab/Markov2/Pras/Thesis2/.env/bin/tensorboard", "--logdir", model_dir, "--port", "6006", "--host", "0.0.0.0"],
+    stdout=subprocess.PIPE,
+    stderr=subprocess.PIPE,
+    preexec_fn=None if sys.platform == "win32" else lambda: signal.signal(signal.SIGINT, signal.SIG_IGN)
+)
 # =============================================================
 # SECTION: Loading Data
 # =============================================================
@@ -144,15 +150,10 @@ num_training_steps = len(train_loader) * 20
 num_warmup_steps = int(0.01 * num_training_steps)  # 5% warmup
 print(num_warmup_steps)
 
-dim = 1280
-ckpt = torch.load("/run/media/viblab/Markov2/Pras/Thesis2/cough_wav_detect/pretrain_models/encoder-operaCE.ckpt")
-opera_model = Cola(encoder="efficientnet")
-opera_model.eval()
-opera_model.load_state_dict(ckpt["state_dict"], strict=False)
-opera_model.cuda()
-
 pool_net = getattr(models, hps.model.pooling_model)
 pool_model = pool_net(hps.model.feature_dim, **hps.model).cuda()
+for param in pool_model.opera_model.parameters():
+    param.requires_grad = False
 
 optimizer_p = torch.optim.AdamW(pool_model.parameters(), hps.train.learning_rate,
                                 betas=hps.train.betas, eps=hps.train.eps)
@@ -199,9 +200,6 @@ for epoch in range(epoch_str, hps.train.epochs + 1):
         audio = audio.cuda(non_blocking=True).float().squeeze(1)
         attention_masks = attention_masks.cuda(non_blocking=True).float()
         emo_id = emo_id.cuda(non_blocking=True).float()
-
-        with torch.no_grad():
-            print(audio.shape)
 
         out_model = pool_model(audio)
         loss = utils.many_loss_category(out_model, emo_id, loss_type=hps.train.loss_function,
@@ -361,3 +359,13 @@ for pattern in patterns:
             print(f"Error deleting {file_path}: {e}")
 
 print(f"Saved In: {model_dir}")
+def cleanup():
+    if tb.poll() is None:
+        tb.terminate()
+        try:
+            tb.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            tb.kill()
+
+atexit.register(cleanup)
+cleanup()

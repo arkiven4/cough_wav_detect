@@ -64,35 +64,15 @@ class Opera_MyOwn1(nn.Module):
     def __init__(self, input_size, regress_hidden_dim, output_dim, **kwargs):
         super(Opera_MyOwn1, self).__init__()
 
-        dim = 1280
         ckpt = torch.load("/run/media/viblab/Markov2/Pras/Thesis2/cough_wav_detect/pretrain_models/encoder-operaCE.ckpt")
-        opera_model = Cola(encoder="efficientnet")
-        opera_model.load_state_dict(ckpt["state_dict"], strict=False)
-
-        embed_dim=1024
-        num_heads=8
-        dropout=0.1
-
-        self.attention = nn.TransformerEncoderLayer(
-            d_model=embed_dim,
-            nhead=num_heads,
-            dim_feedforward=embed_dim * 4,
-            dropout=dropout,
-            activation='relu',
-            batch_first=True  # [B, T, E]
-        )
-        self.encoder = nn.TransformerEncoder(self.attention, num_layers=1)
-        self.pooling = nn.AdaptiveAvgPool1d(1)  # or use mean over time dimension
-        self.dse_cls = classifier_network(embed_dim, 0.1, output_dim)
+        self.opera_model = Cola(encoder="efficientnet")
+        self.opera_model.load_state_dict(ckpt["state_dict"], strict=False)
+        self.dse_cls = classifier_network(1280, 0.1, output_dim)
 
     def forward(self, x):
-        extract_features = self.feature_extractor(x)
-        extract_features = extract_features.transpose(1, 2)
-        hidden_states, extract_features = self.feature_projection(extract_features) # B, T, D
-
-        hidden_states = self.encoder(hidden_states)  # Self-attention over time → same shape [64, 74, 1024]
-        hidden_states = hidden_states.transpose(1, 2)  # [64, 1024, 74] for pooling over time
-        hidden_states = self.pooling(hidden_states).squeeze(-1)  # [64, 1024]
+        x = x.permute(0, 2, 1)
+        with torch.no_grad():
+            hidden_states = self.opera_model.extract_feature(x, 1280)
         
         output = self.dse_cls(hidden_states)
         return output
